@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drenagem Urbana — Análise Hidrológica Regional</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg2: #f5f5f3;
+      --bg3: #eeede9;
+      --text: #1a1a18;
+      --text2: #5f5e5a;
+      --text3: #9c9a92;
+      --border: rgba(0,0,0,0.12);
+      --border2: rgba(0,0,0,0.22);
+      --accent: #1D9E75;
+      --accent-bg: #e1f5ee;
+      --accent-text: #085041;
+      --warn-bg: #faeeda;
+      --warn-text: #633806;
+      --danger-bg: #fcebeb;
+      --danger-text: #791f1f;
+      --info-bg: #e6f1fb;
+      --info-text: #0c447c;
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1a;
+        --bg2: #242422;
+        --bg3: #2c2c2a;
+        --text: #e8e6de;
+        --text2: #b4b2a9;
+        --text3: #73726c;
+        --border: rgba(255,255,255,0.1);
+        --border2: rgba(255,255,255,0.2);
+        --accent: #1D9E75;
+        --accent-bg: #04342c;
+        --accent-text: #9fe1cb;
+        --warn-bg: #412402;
+        --warn-text: #fac775;
+        --danger-bg: #501313;
+        --danger-text: #f7c1c1;
+        --info-bg: #042c53;
+        --info-text: #b5d4f4;
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg3);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--bg);
+      border-bottom: 0.5px solid var(--border);
+      padding: 1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header .logo {
+      width: 36px; height: 36px;
+      background: var(--accent-bg);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    header .logo svg { width: 20px; height: 20px; stroke: var(--accent); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    header h1 { font-size: 15px; font-weight: 600; }
+    header p  { font-size: 12px; color: var(--text2); margin-top: 1px; }
+
+    main { max-width: 860px; margin: 0 auto; padding: 2rem 1.25rem; }
+
+    .search-card {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .search-card h2 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .search-card p  { font-size: 13px; color: var(--text2); margin-bottom: 1rem; }
+
+    .search-row { display: flex; gap: 8px; margin-bottom: 1rem; }
+
+    .search-row input {
+      flex: 1;
+      height: 42px;
+      padding: 0 14px;
+      font-size: 14px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      transition: border-color .15s;
+    }
+    .search-row input:focus { border-color: var(--accent); }
+    .search-row input::placeholder { color: var(--text3); }
+
+    .btn-primary {
+      height: 42px;
+      padding: 0 20px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity .15s;
+    }
+    .btn-primary:hover { opacity: .88; }
+    .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-size: 12px;
+      padding: 4px 11px;
+      border: 0.5px solid var(--border);
+      border-radius: 20px;
+      cursor: pointer;
+      color: var(--text2);
+      background: transparent;
+      transition: all .15s;
+    }
+    .chip:hover { background: var(--bg2); border-color: var(--border2); color: var(--text); }
+
+    .chips-label { font-size: 12px; color: var(--text3); align-self: center; margin-right: 2px; }
+
+    #api-warning {
+      background: var(--warn-bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--warn-text);
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    #loading {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 1.5rem;
+      color: var(--text2);
+      font-size: 14px;
+    }
+
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #result { display: none; }
+
+    .result-header {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .result-title { font-size: 18px; font-weight: 600; }
+    .result-sub { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      font-weight: 500;
+      margin: 2px;
+    }
+    .badge-green  { background: var(--accent-bg);  color: var(--accent-text); }
+    .badge-amber  { background: var(--warn-bg);    color: var(--warn-text); }
+    .badge-red    { background: var(--danger-bg);  color: var(--danger-text); }
+    .badge-blue   { background: var(--info-bg);    color: var(--info-text); }
+
+    .alert-box {
+      background: var(--danger-bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--danger-text);
+      margin-bottom: 1rem;
+    }
+
+    .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1rem; }
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1rem; }
+
+    @media (max-width: 600px) {
+      .g4 { grid-template-columns: repeat(2, 1fr); }
+      .g2 { grid-template-columns: 1fr; }
+      .search-row { flex-direction: column; }
+      .btn-primary { width: 100%; }
+    }
+
+    .metric {
+      background: var(--bg2);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .metric .lb { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 3px; }
+    .metric .vl { font-size: 20px; font-weight: 600; }
+    .metric .sb { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+    .card {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+    }
+    .card h4 {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text2);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      margin-bottom: 10px;
+    }
+
+    .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .bar-lbl { font-size: 12px; color: var(--text2); width: 130px; flex-shrink: 0; }
+    .bar-track { flex: 1; height: 7px; background: var(--bg2); border-radius: 4px; overflow: hidden; }
+    .bar-fill  { height: 100%; border-radius: 4px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { font-size: 11px; font-weight: 600; color: var(--text2); text-align: left; padding: 5px 8px; border-bottom: 0.5px solid var(--border); text-transform: uppercase; letter-spacing: .04em; }
+    td { padding: 7px 8px; border-bottom: 0.5px solid var(--border); color: var(--text); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--bg2); }
+
+    .idf-formula {
+      background: var(--bg2);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+
+    .prose-block {
+      background: var(--bg2);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: var(--text2);
+      line-height: 1.75;
+    }
+
+    .recs ul { padding-left: 16px; font-size: 13px; color: var(--text2); line-height: 1.85; }
+    .recs li { margin-bottom: 4px; }
+
+    .ask-section { margin-top: 1rem; padding-top: 1rem; border-top: 0.5px solid var(--border); }
+    .ask-section p { font-size: 12px; color: var(--text3); margin-bottom: 8px; }
+    .ask-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ask-btn {
+      font-size: 12px;
+      padding: 6px 12px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text2);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .ask-btn:hover { background: var(--bg2); color: var(--text); }
+
+    #chat-section { display: none; margin-top: 1.25rem; }
+    .chat-bubble {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      font-size: 13px;
+      color: var(--text2);
+      line-height: 1.75;
+      margin-bottom: 10px;
+      white-space: pre-wrap;
+    }
+
+    .chat-row { display: flex; gap: 8px; margin-top: 10px; }
+    .chat-row input {
+      flex: 1;
+      height: 38px;
+      padding: 0 12px;
+      font-size: 13px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+    }
+    .chat-row input:focus { border-color: var(--accent); }
+    .chat-row button {
+      height: 38px;
+      padding: 0 16px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      cursor: pointer;
+      opacity: 1;
+      transition: opacity .15s;
+    }
+    .chat-row button:hover { opacity: .85; }
+    .chat-row button:disabled { opacity: .45; cursor: not-allowed; }
+
+    #error-box {
+      display: none;
+      background: var(--danger-bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--danger-text);
+      margin-bottom: 1rem;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text3);
+      padding: 2rem 1rem;
+      border-top: 0.5px solid var(--border);
+      margin-top: 2rem;
+    }
+
+    #key-section {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    #key-section h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    #key-section p  { font-size: 13px; color: var(--text2); margin-bottom: 10px; line-height: 1.6; }
+    .key-row { display: flex; gap: 8px; }
+    .key-row input {
+      flex: 1;
+      height: 38px;
+      padding: 0 12px;
+      font-size: 13px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      font-family: 'Courier New', monospace;
+    }
+    .key-row input:focus { border-color: var(--accent); }
+    .key-row button {
+      height: 38px;
+      padding: 0 16px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .key-saved { font-size: 12px; color: var(--accent); margin-top: 6px; display: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><path d="M2 12h20M12 2a15.3 15.3 0 010 20M12 2a15.3 15.3 0 000 20"/></svg>
+  </div>
+  <div>
+    <h1>Drenagem Urbana — Análise Hidrológica Regional</h1>
+    <p>Parâmetros hidrológicos por bairro ou cidade brasileira · Powered by Claude AI</p>
+  </div>
+</header>
+
+<main>
+
+  <section id="key-section">
+    <h3>🔑 Chave de API Anthropic</h3>
+    <p>Para usar este app você precisa de uma chave de API da Anthropic. Ela é armazenada apenas no seu navegador (sessionStorage) e nunca enviada a terceiros. Obtenha em <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" style="color:var(--accent)">console.anthropic.com</a>.</p>
+    <div class="key-row">
+      <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." autocomplete="off" />
+      <button onclick="saveKey()">Salvar</button>
+    </div>
+    <div class="key-saved" id="key-saved">✓ Chave salva! Pode pesquisar abaixo.</div>
+  </section>
+
+  <section class="search-card">
+    <h2>Pesquisar região</h2>
+    <p>Digite o nome de um bairro, cidade ou região brasileira para obter parâmetros hidrológicos completos.</p>
+    <div id="error-box"></div>
+    <div class="search-row">
+      <input type="text" id="search-input" placeholder="Ex: Mooca SP, Lapa, Ipiranga, Santo André, Savassi BH…" onkeydown="if(event.key==='Enter')pesquisar()" />
+      <button class="btn-primary" id="search-btn" onclick="pesquisar()">Analisar</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+      <span class="chips-label">Sugestões:</span>
+      <div class="chips">
+        <button class="chip" onclick="chip('Mooca, São Paulo')">Mooca – SP</button>
+        <button class="chip" onclick="chip('Lapa, São Paulo')">Lapa – SP</button>
+        <button class="chip" onclick="chip('Ipiranga, São Paulo')">Ipiranga – SP</button>
+        <button class="chip" onclick="chip('Santo André, SP')">Santo André</button>
+        <button class="chip" onclick="chip('Savassi, Belo Horizonte')">Savassi – BH</button>
+        <button class="chip" onclick="chip('Boa Viagem, Recife')">Boa Viagem</button>
+        <button class="chip" onclick="chip('Trindade, Florianópolis')">Trindade – Fpolis</button>
+        <button class="chip" onclick="chip('Botafogo, Rio de Janeiro')">Botafogo – RJ</button>
+        <button class="chip" onclick="chip('Porto Alegre, RS')">Porto Alegre</button>
+        <button class="chip" onclick="chip('Manaus, AM')">Manaus – AM</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <span id="loading-text">Consultando parâmetros hidrológicos…</span>
+  </div>
+
+  <div id="result"></div>
+
+  <div id="chat-section">
+    <h3 style="font-size:14px;font-weight:600;margin-bottom:10px">Perguntas sobre esta região</h3>
+    <div id="chat-messages"></div>
+    <div class="chat-row">
+      <input type="text" id="chat-input" placeholder="Ex: Calcule a vazão de pico para 10 ha com TR=25 anos…" onkeydown="if(event.key==='Enter')enviarChat()" />
+      <button id="chat-btn" onclick="enviarChat()">Enviar</button>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Ferramenta técnica para engenharia de drenagem urbana · Os dados são gerados por IA e devem ser validados com fontes oficiais (INMET, ANA, DMAE local) antes de uso em projeto executivo.
+</footer>
+
+<script>
+let ultimaRegiao = '';
+let contextoRegiao = '';
+
+function saveKey() {
+  const k = document.getElementById('api-key-input').value.trim();
+  if (!k.startsWith('sk-')) {
+    alert('Chave inválida. Deve começar com sk-ant-...');
+    return;
+  }
+  sessionStorage.setItem('anthropic_key', k);
+  document.getElementById('key-saved').style.display = 'block';
+  document.getElementById('api-key-input').value = '••••••••••••••••••••';
+}
+
+function getKey() {
+  return sessionStorage.getItem('anthropic_key') || '';
+}
+
+function chip(v) {
+  document.getElementById('search-input').value = v;
+  pesquisar();
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-box');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function hideError() {
+  document.getElementById('error-box').style.display = 'none';
+}
+
+async function pesquisar() {
+  const q = document.getElementById('search-input').value.trim();
+  if (!q) return;
+
+  const key = getKey();
+  if (!key) {
+    showError('⚠️ Insira e salve sua chave de API Anthropic antes de pesquisar.');
+    return;
+  }
+  hideError();
+
+  ultimaRegiao = q;
+  const btn = document.getElementById('search-btn');
+  const loading = document.getElementById('loading');
+  const resultEl = document.getElementById('result');
+  const chatSection = document.getElementById('chat-section');
+
+  btn.disabled = true;
+  loading.style.display = 'flex';
+  resultEl.style.display = 'none';
+  chatSection.style.display = 'none';
+  document.getElementById('chat-messages').innerHTML = '';
+
+  const prompt = `Você é um engenheiro hidrológico especialista em drenagem urbana brasileira.
+O usuário pesquisou: "${q}".
+
+Responda APENAS com JSON válido, sem markdown, sem texto fora do JSON:
+
+{
+  "nome": "Nome completo + cidade + estado",
+  "estado": "UF",
+  "regiao_hidro": "bacia hidrográfica regional",
+  "clima": "classificação Köppen",
+  "precipitacao_anual": número,
+  "precipitacao_maxima_24h": número,
+  "altitude_media": número,
+  "declividade_tipica": "ex: 1-3%",
+  "tipo_solo": "classificação pedológica resumida",
+  "cn_tipico": número,
+  "coef_escoamento": número,
+  "impermeabilizacao_tipica": número,
+  "idf_k": número,
+  "idf_a": número,
+  "idf_b": número,
+  "idf_c": número,
+  "intensidade_tr2_60min": número,
+  "intensidade_tr5_60min": número,
+  "intensidade_tr10_60min": número,
+  "intensidade_tr25_60min": número,
+  "cobertura_predominante": ["até 5 itens"],
+  "riscos": ["até 4 riscos"],
+  "recomendacoes": ["até 4 recomendações técnicas específicas para esta região"],
+  "estacoes_referencia": ["nomes de estações INMET/ANA próximas"],
+  "contexto": "2-3 frases técnicas sobre hidrologia desta região específica",
+  "alerta_critico": "string vazia se não houver, ou frase curta de alerta específico"
+}`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1200,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.error?.message || 'Erro na API');
+    }
+
+    const data = await resp.json();
+    const raw = data.content.map(x => x.text || '').join('');
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const d = JSON.parse(clean);
+    contextoRegiao = JSON.stringify(d);
+    renderResult(d);
+    chatSection.style.display = 'block';
+
+  } catch (e) {
+    showError('Erro: ' + e.message + '. Verifique sua chave de API.');
+  }
+
+  btn.disabled = false;
+  loading.style.display = 'none';
+}
+
+function tagClass(risco) {
+  const l = risco.toLowerCase();
+  if (l.includes('inund') || l.includes('alagas') || l.includes('enchen')) return 'badge-red';
+  if (l.includes('erosão') || l.includes('desliz') || l.includes('recalq')) return 'badge-amber';
+  return 'badge-blue';
+}
+
+function renderResult(d) {
+  const el = document.getElementById('result');
+
+  const coberturas = d.cobertura_predominante.map(c => `<span class="badge badge-blue">${c}</span>`).join('');
+  const riscos     = d.riscos.map(r => `<span class="badge ${tagClass(r)}">${r}</span>`).join('');
+  const recs       = d.recomendacoes.map(r => `<li>${r}</li>`).join('');
+  const estacoes   = d.estacoes_referencia.map(e => `<span class="badge badge-green">${e}</span>`).join('');
+  const alerta     = d.alerta_critico
+    ? `<div class="alert-box">⚠️ ${d.alerta_critico}</div>`
+    : '';
+
+  el.innerHTML = `
+    <div class="result-header">
+      <div>
+        <div class="result-title">📍 ${d.nome}</div>
+        <div class="result-sub">${d.regiao_hidro} · ${d.clima} · altitude média ${d.altitude_media} m</div>
+      </div>
+      <div>
+        <span class="badge badge-amber">CN ${d.cn_tipico}</span>
+        <span class="badge badge-red">C = ${d.coef_escoamento.toFixed(2)}</span>
+      </div>
+    </div>
+
+    ${alerta}
+
+    <div class="g4">
+      <div class="metric"><div class="lb">Precipitação anual</div><div class="vl">${d.precipitacao_anual}</div><div class="sb">mm/ano</div></div>
+      <div class="metric"><div class="lb">Máx. histórica 24h</div><div class="vl">${d.precipitacao_maxima_24h}</div><div class="sb">mm em 24h</div></div>
+      <div class="metric"><div class="lb">Altitude média</div><div class="vl">${d.altitude_media}</div><div class="sb">metros</div></div>
+      <div class="metric"><div class="lb">Impermeabilização</div><div class="vl">${d.impermeabilizacao_tipica}<span style="font-size:14px">%</span></div><div class="sb">estimativa urbana</div></div>
+    </div>
+
+    <div class="g2">
+      <div class="card">
+        <h4>Parâmetros hidrológicos</h4>
+        <div class="bar-row"><div class="bar-lbl">CN composto</div><div class="bar-track"><div class="bar-fill" style="width:${d.cn_tipico}%;background:#E24B4A"></div></div><span style="font-size:12px;font-weight:600;margin-left:6px">${d.cn_tipico}</span></div>
+        <div class="bar-row"><div class="bar-lbl">Coef. C (Racional)</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(d.coef_escoamento*100)}%;background:#BA7517"></div></div><span style="font-size:12px;font-weight:600;margin-left:6px">${d.coef_escoamento.toFixed(2)}</span></div>
+        <div class="bar-row"><div class="bar-lbl">Impermeabilização</div><div class="bar-track"><div class="bar-fill" style="width:${d.impermeabilizacao_tipica}%;background:#378ADD"></div></div><span style="font-size:12px;font-weight:600;margin-left:6px">${d.impermeabilizacao_tipica}%</span></div>
+        <div style="margin-top:10px;font-size:12px;color:var(--text2)">Solo: <strong style="color:var(--text)">${d.tipo_solo}</strong></div>
+        <div style="margin-top:4px;font-size:12px;color:var(--text2)">Declividade típica: <strong style="color:var(--text)">${d.declividade_tipica}</strong></div>
+      </div>
+      <div class="card">
+        <h4>Intensidades IDF — t = 60 min</h4>
+        <table>
+          <thead><tr><th>TR</th><th>i (mm/h)</th><th>Uso típico</th></tr></thead>
+          <tbody>
+            <tr><td>2 anos</td><td>${d.intensidade_tr2_60min}</td><td><span class="badge badge-green">Sarjetas</span></td></tr>
+            <tr><td>5 anos</td><td>${d.intensidade_tr5_60min}</td><td><span class="badge badge-green">Galerias sec.</span></td></tr>
+            <tr><td>10 anos</td><td>${d.intensidade_tr10_60min}</td><td><span class="badge badge-amber">Coletores</span></td></tr>
+            <tr><td>25 anos</td><td>${d.intensidade_tr25_60min}</td><td><span class="badge badge-red">Tronco principal</span></td></tr>
+          </tbody>
+        </table>
+        <div class="idf-formula">i = ${d.idf_k} · TR<sup>${d.idf_a}</sup> / (t + ${d.idf_b})<sup>${d.idf_c}</sup></div>
+      </div>
+    </div>
+
+    <div class="g2">
+      <div class="card">
+        <h4>Cobertura predominante</h4>
+        <div style="margin-bottom:12px">${coberturas}</div>
+        <h4>Estações de referência</h4>
+        <div>${estacoes}</div>
+      </div>
+      <div class="card recs">
+        <h4>Riscos hidrológicos</h4>
+        <div style="margin-bottom:12px">${riscos}</div>
+        <h4>Recomendações técnicas</h4>
+        <ul>${recs}</ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1rem">
+      <h4>Contexto hidrológico regional</h4>
+      <div class="prose-block">${d.contexto}</div>
+    </div>
+  `;
+
+  el.style.display = 'block';
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function enviarChat() {
+  const input = document.getElementById('chat-input');
+  const pergunta = input.value.trim();
+  if (!pergunta) return;
+
+  const key = getKey();
+  if (!key) { showError('Insira sua chave de API.'); return; }
+
+  const btn = document.getElementById('chat-btn');
+  btn.disabled = true;
+  input.value = '';
+
+  const msgs = document.getElementById('chat-messages');
+  msgs.innerHTML += `<div class="chat-bubble" style="background:var(--bg2);color:var(--text)"><strong>Você:</strong> ${pergunta}</div>`;
+
+  const loadingMsg = document.createElement('div');
+  loadingMsg.className = 'chat-bubble';
+  loadingMsg.innerHTML = '<span class="spinner" style="display:inline-block;width:14px;height:14px;vertical-align:middle;margin-right:6px"></span>Consultando…';
+  msgs.appendChild(loadingMsg);
+  msgs.scrollTop = msgs.scrollHeight;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 800,
+        messages: [{
+          role: 'user',
+          content: `Contexto da região analisada: ${contextoRegiao}\n\nPergunta do usuário: ${pergunta}\n\nResponda de forma técnica, objetiva e em português.`
+        }]
+      })
+    });
+    const data = await resp.json();
+    const resposta = data.content.map(x => x.text || '').join('');
+    loadingMsg.innerHTML = `<strong style="color:var(--accent)">Claude:</strong> ${resposta}`;
+  } catch (e) {
+    loadingMsg.innerHTML = `<span style="color:var(--danger-text)">Erro: ${e.message}</span>`;
+  }
+
+  btn.disabled = false;
+  msgs.scrollTop = msgs.scrollHeight;
+}
+</script>
+</body>
+</html>
